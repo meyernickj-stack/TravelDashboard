@@ -36,6 +36,6 @@ jobs:
         run: |
           git config user.name "flight-tracker-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/fares.db dashboard/index.html
+          git add data/fares.db docs/index.html
           git diff --cached --quiet || git commit -m "Prices for $(date -u +%F)"
           git push

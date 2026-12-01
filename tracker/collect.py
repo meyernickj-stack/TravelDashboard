@@ -89,8 +89,8 @@ def main(argv=None) -> int:
         if searched:
             evaluate_and_alert(con, cfg, run_date)
 
-    report.build(con, cfg, ROOT / "dashboard" / "index.html")
-    log("Dashboard written to dashboard/index.html")
+    report.build(con, cfg, ROOT / "docs" / "index.html")
+    log("Dashboard written to docs/index.html")
     con.commit()
     con.close()
     return 0

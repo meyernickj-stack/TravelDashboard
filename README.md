@@ -16,7 +16,7 @@ is opened in this repo, and GitHub emails it to you. (Optional phone push:
 install the free [ntfy](https://ntfy.sh) app, subscribe to a hard-to-guess topic
 name, and save that name as a repo secret called `NTFY_TOPIC`.)
 
-**The dashboard** is `dashboard/index.html`, rebuilt after every check.
+**The dashboard** lives at https://meyernickj-stack.github.io/TravelDashboard/ (GitHub Pages, serving `docs/`), rebuilt after every check.
 
 ## How it runs
 - `.github/workflows/track.yml` runs on GitHub Actions (free) every other day at 6 AM Eastern.
