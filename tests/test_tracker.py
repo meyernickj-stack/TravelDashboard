@@ -9,13 +9,13 @@ def test_parse_explore():
     data = {"destinations": [
         {"name": "Lisbon", "country": "Portugal", "flight_price": 512, "start_date": "2027-02-03",
          "end_date": "2027-02-10", "number_of_stops": 1, "airline": "TAP",
-         "destination_airport": {"code": "LIS"}, "gps_coordinates": {"latitude": 38.7, "longitude": -9.1}},
+         "flight_duration": 545, "destination_airport": {"code": "LIS"}, "gps_coordinates": {"latitude": 38.7, "longitude": -9.1}},
         {"name": "No price", "destination_airport": {"code": "XXX"}},
     ]}
     rows = parse.parse_explore(data, "Europe", "RDU")
     assert len(rows) == 1
     assert rows[0]["route_key"] == "Europe:LIS" and rows[0]["price"] == 512
-    assert "LIS" in rows[0]["link"]
+    assert "LIS" in rows[0]["link"] and rows[0]["duration"] == 545 and rows[0]["stops"] == 1
 
 
 def test_parse_calendar_and_insight():

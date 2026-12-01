@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS fares (
     outbound TEXT, ret TEXT,
     price INTEGER NOT NULL,
     stops INTEGER,
+    duration INTEGER,              -- flight time in minutes (one way)
     airline TEXT,
     link TEXT
 );
@@ -52,6 +53,9 @@ def connect(path: str | Path) -> sqlite3.Connection:
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(fares)")}
+    if "duration" not in cols:  # databases created before this column existed
+        con.execute("ALTER TABLE fares ADD COLUMN duration INTEGER")
     return con
 
 
@@ -63,7 +67,7 @@ def searches_this_month(con: sqlite3.Connection, month: str) -> int:
 
 def insert_fares(con, run_id: int, run_date: str, fares: list[dict]) -> None:
     cols = ["kind", "group_name", "route_key", "dest_code", "dest_name", "country", "lat", "lon",
-            "outbound", "ret", "price", "stops", "airline", "link"]
+            "outbound", "ret", "price", "stops", "duration", "airline", "link"]
     con.executemany(
         f"INSERT INTO fares (run_id, run_date, {', '.join(cols)}) VALUES (?, ?, {', '.join('?' * len(cols))})",
         [(run_id, run_date, *[f.get(c) for c in cols]) for f in fares])

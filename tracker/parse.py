@@ -35,6 +35,7 @@ def parse_explore(data: dict, region: str, origin: str) -> list[dict]:
             "ret": d.get("end_date"),
             "price": int(price),
             "stops": d.get("number_of_stops"),
+            "duration": d.get("flight_duration"),
             "airline": d.get("airline"),
             "link": google_flights_link(origin, code, d.get("start_date"), d.get("end_date")),
         })

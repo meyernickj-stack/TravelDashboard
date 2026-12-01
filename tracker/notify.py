@@ -17,7 +17,7 @@ def digest_markdown(found: list[dict], cfg: dict, run_date: str) -> str:
     lines = [f"Flight deals from **{cfg['origin']}** found on {run_date}:", ""]
     lines += ["| Where | Price | Normal | Dates | |", "|---|---|---|---|---|"]
     for d in found:
-        where = d["dest_name"] + (f", {d['country']}" if d.get("country") else "")
+        where = d["dest_name"] + (f", {d['country']}" if d.get("country") and d["country"] != "United States" else "")
         if d.get("group_name") and d["group_name"] != d["dest_name"]:
             where += f" ({d['group_name']})"
         normal = f"${d['normal']}" if d.get("normal") else "?"

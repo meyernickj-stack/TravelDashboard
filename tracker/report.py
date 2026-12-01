@@ -30,7 +30,7 @@ def collect_data(con, cfg: dict) -> dict:
     ins = deals.latest_insights(con, last)
     data["routes"] = [{k: r.get(k) for k in (
         "route_key", "kind", "group_name", "dest_code", "dest_name", "country", "lat", "lon",
-        "outbound", "ret", "price", "stops", "airline", "link", "normal", "normal_source",
+        "outbound", "ret", "price", "stops", "duration", "airline", "link", "normal", "normal_source",
         "pct_below", "history_points", "typical_low", "typical_high", "price_level", "is_deal")}
         for r in deals.evaluate(today, hist, ins, cfg)]
     for r in con.execute("SELECT route_key, run_date, MIN(price) AS p FROM fares "

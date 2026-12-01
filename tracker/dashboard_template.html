@@ -56,13 +56,15 @@
   .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
-  th { color: var(--text-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  th { white-space: nowrap; color: var(--text-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
   th.sortable { cursor: pointer; user-select: none; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tbody tr { cursor: pointer; }
   tbody tr:hover, tbody tr.sel { background: var(--accent-soft); }
   td a { color: var(--accent); text-decoration: none; font-weight: 600; }
   .table-wrap { max-height: 460px; overflow: auto; }
+  td.airline { max-width: 190px; font-size: 13px; }
+  .nowrap, td.num { white-space: nowrap; }
   .chart { position: relative; }
   svg text { fill: var(--text-2); font-size: 11px; }
   .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
@@ -97,6 +99,7 @@
   <section>
     <h2>All destinations</h2>
     <div class="chips" id="chips"></div>
+    <div class="sub" style="margin:-4px 0 10px">Stops, airline and flight time are for the cheapest option found, one way. Phoenix and New York show dates only.</div>
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -104,6 +107,7 @@
           <th class="num sortable" data-sort="price">Cheapest ▾</th>
           <th class="num">Normal</th>
           <th class="num sortable" data-sort="pct">vs normal</th>
+          <th>Stops</th><th>Airline</th><th class="num">Flight time</th>
           <th>Dates</th><th></th>
         </tr></thead>
         <tbody id="rows"></tbody>
@@ -138,7 +142,9 @@ const pct = v => v == null ? '–' : (v >= 0 ? Math.round(v * 100) + '% below' :
 const fmtD = s => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : '';
 const fmtDW = s => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'}) : '';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const place = r => r.dest_name + (r.country ? ', ' + r.country : '');
+const stopsTxt = s => s == null ? '<span class="muted">–</span>' : s === 0 ? 'Nonstop' : s + ' stop' + (s > 1 ? 's' : '');
+const durTxt = m => m ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm' : '–';
+const place = r => r.dest_name + (r.country && r.country !== 'United States' ? ', ' + r.country : '');
 const tip = $('tip');
 function showTip(html, x, y) {
   tip.innerHTML = html; tip.style.display = 'block';
@@ -203,9 +209,12 @@ function renderTable() {
       <td class="num"><b>${money(r.price)}</b></td>
       <td class="num muted">${money(r.normal)}</td>
       <td class="num">${r.is_deal ? `<span class="badge">▼ ${pct(r.pct_below)}</span>` : `<span class="muted">${pct(r.pct_below)}</span>`}</td>
-      <td class="muted">${fmtD(r.outbound)} – ${fmtD(r.ret)}</td>
+      <td>${stopsTxt(r.stops)}</td>
+      <td class="muted airline">${esc(r.airline || '–')}</td>
+      <td class="num muted">${durTxt(r.duration)}</td>
+      <td class="muted nowrap">${fmtD(r.outbound)} – ${fmtD(r.ret)}</td>
       <td><a href="${esc(r.link)}" target="_blank" rel="noopener">Flights</a></td>
-    </tr>`).join('') || '<tr><td colspan="7" class="empty">No destinations yet.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="10" class="empty">No destinations yet.</td></tr>';
   document.querySelectorAll('#rows tr[data-key]').forEach(tr => tr.addEventListener('click', e => {
     if (e.target.tagName === 'A') return;
     select(tr.dataset.key, true);
