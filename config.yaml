@@ -49,3 +49,21 @@ routes:
   - name: New York
     arrival: /m/02_286       # all NYC airports (JFK, LGA, EWR)
     trip_days: 4
+
+# Weekend getaways: leave Thursday or Friday evening, come back Sunday
+# afternoon/evening. Checked once a week (2 searches per destination).
+weekend:
+  every_days: 7          # how often to run the weekend search
+  weeks_ahead: 12        # how many upcoming weekends to look at
+  leave_after: 17        # Thu/Fri departure at or after 5 PM
+  return_after: 12       # Sunday return departing at or after noon
+  destinations:
+    - {name: New York, arrival: /m/02_286}
+    - {name: Miami, arrival: MIA}
+    - {name: Orlando, arrival: MCO}
+    - {name: Tampa, arrival: TPA}
+    - {name: Austin, arrival: AUS}
+    - {name: Dallas, arrival: DFW}
+    - {name: Houston, arrival: IAH}
+    - {name: San Antonio, arrival: SAT}
+    - {name: Phoenix, arrival: PHX}

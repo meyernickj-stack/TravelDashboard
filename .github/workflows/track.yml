@@ -5,7 +5,12 @@ on:
     # Every other day at 11:00 UTC (6 AM Eastern). Change to '0 11 * * *' for daily
     # once you're on a SerpApi plan with 1,000+ searches a month.
     - cron: "0 11 */2 * *"
-  workflow_dispatch: {}   # adds a "Run workflow" button on the Actions tab
+  workflow_dispatch:      # adds a "Run workflow" button on the Actions tab
+    inputs:
+      test_push:
+        description: "Only send a test phone notification (no price check)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # save new prices + dashboard back to the repo
@@ -25,14 +30,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Send a test phone notification
+        if: ${{ inputs.test_push }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python -m tracker.notify --test
       - name: Fetch prices, find deals, rebuild dashboard
+        if: ${{ !inputs.test_push }}
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m tracker.collect
       - name: Save results
-        if: always()
+        if: ${{ always() && !inputs.test_push }}
         run: |
           git config user.name "flight-tracker-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

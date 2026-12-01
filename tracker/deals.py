@@ -14,6 +14,16 @@ def cheapest_today(con: sqlite3.Connection, run_date: str) -> dict[str, dict]:
     return out
 
 
+def latest_per_route(con: sqlite3.Connection) -> dict[str, dict]:
+    """Cheapest fare per route from that route's most recent check (routes run on different schedules)."""
+    out: dict[str, dict] = {}
+    for r in con.execute(
+            "SELECT f.* FROM fares f JOIN (SELECT route_key, MAX(run_date) d FROM fares GROUP BY route_key) m "
+            "ON f.route_key=m.route_key AND f.run_date=m.d ORDER BY f.price ASC"):
+        out.setdefault(r["route_key"], dict(r))
+    return out
+
+
 def history(con: sqlite3.Connection, run_date: str, days: int) -> dict[str, list[int]]:
     """Daily cheapest price per route over the previous `days` days (excluding run_date)."""
     since = (date.fromisoformat(run_date) - timedelta(days=days)).isoformat()
@@ -79,6 +89,7 @@ def pick_detail_candidates(today: dict[str, dict], hist: dict[str, list[int]],
     2. Then routes without a recent Google typical range, cheapest first, so every
        route gets a baseline within a few runs.
     """
+    today = {k: f for k, f in today.items() if f.get("kind") != "weekend"}
     promising = []
     for key, fare in today.items():
         prices = hist.get(key, [])

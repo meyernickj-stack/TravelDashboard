@@ -1,6 +1,7 @@
 """Turn SerpApi responses into rows."""
 from __future__ import annotations
 
+from datetime import date
 from urllib.parse import quote
 
 
@@ -72,3 +73,24 @@ def parse_insight(data: dict) -> dict:
         "typical_high": typical[1] if len(typical) > 1 else None,
         "link": link,
     }
+
+
+def parse_weekend(data: dict, dest: dict, origin: str, weekday: int) -> list[dict]:
+    """Keep calendar prices whose outbound date falls on `weekday` (3=Thu, 4=Fri)."""
+    rows = []
+    for p in data.get("prices") or []:
+        out = p.get("outbound_date")
+        if not p.get("price") or not out or date.fromisoformat(out).weekday() != weekday:
+            continue
+        rows.append({
+            "kind": "weekend",
+            "group_name": "Weekend getaways",
+            "route_key": f"Weekend:{dest['name']}",
+            "dest_code": dest["arrival"],
+            "dest_name": dest["name"],
+            "outbound": out,
+            "ret": p.get("return_date"),
+            "price": int(p["price"]),
+            "link": google_flights_link(origin, dest["name"], out, p.get("return_date")),
+        })
+    return rows

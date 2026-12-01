@@ -57,3 +57,23 @@ def send(found: list[dict], body: str, cfg: dict, run_date: str) -> bool:
     if not sent:
         print("No notification channel configured; digest saved to data/digest.md")
     return sent
+
+
+def test_push() -> int:
+    """Send a test notification to the ntfy topic (python -m tracker.notify --test)."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        print("NTFY_TOPIC secret is not set, so there is nowhere to send a push.")
+        return 1
+    r = requests.post(f"https://ntfy.sh/{topic}", timeout=30,
+                      data="Phone alerts are working. You'll get a push like this when a deal shows up.".encode(),
+                      headers={"Title": "Flight tracker test", "Tags": "airplane",
+                               "Click": "https://www.google.com/travel/flights"})
+    print(f"Test push: HTTP {r.status_code}")
+    return 0 if r.ok else 1
+
+
+if __name__ == "__main__":
+    import sys
+    if "--test" in sys.argv:
+        sys.exit(test_push())

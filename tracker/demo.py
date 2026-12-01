@@ -58,6 +58,17 @@ def main() -> None:
                               "dest_name": name, "outbound": out.isoformat(),
                               "ret": (out + timedelta(days=4)).isoformat(), "price": round(p),
                               "link": google_flights_link("RDU", name, out.isoformat(), None)})
+        if i % 6 == 0:
+            for name, base in (("New York", 190), ("Miami", 170), ("Orlando", 150), ("Austin", 260), ("Phoenix", 380)):
+                for w in range(12):
+                    fri = d + timedelta(days=(4 - d.weekday()) % 7 + 7 * w)
+                    for out in (fri - timedelta(days=1), fri):
+                        p = base * rnd.uniform(0.75, 1.3) * (1.1 if out == fri else 1)
+                        sun = fri + timedelta(days=2)
+                        fares.append({"kind": "weekend", "group_name": "Weekend getaways",
+                                      "route_key": f"Weekend:{name}", "dest_code": name, "dest_name": name,
+                                      "outbound": out.isoformat(), "ret": sun.isoformat(), "price": round(p),
+                                      "link": google_flights_link("RDU", name, out.isoformat(), sun.isoformat())})
         db.insert_fares(con, run_id, d.isoformat(), fares)
     last = (start + timedelta(days=44)).isoformat()
     con.execute("INSERT INTO insights (run_date, route_key, lowest_price, price_level, typical_low, typical_high) "

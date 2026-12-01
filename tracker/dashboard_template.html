@@ -84,6 +84,15 @@
            background: var(--surface); color: var(--text); }
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .empty { color: var(--text-2); padding: 12px 0; }
+  .scroll { overflow-x: auto; }
+  table.wk { width: auto; border-collapse: separate; border-spacing: 3px; }
+  table.wk th, table.wk td { border: 0; padding: 0; }
+  table.wk th { font-size: 11px; text-transform: none; letter-spacing: 0; padding: 0 4px 4px; text-align: center; }
+  table.wk th.city { text-align: left; font-size: 13px; color: var(--text); font-weight: 600; padding-right: 10px; }
+  table.wk a.wc { display: flex; align-items: center; justify-content: center; width: 54px; height: 34px;
+    border-radius: 4px; font-size: 12px; font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
+  table.wk a.wc.best { outline: 2px solid var(--good); outline-offset: 1px; }
+  table.wk .none { display: block; width: 54px; height: 34px; border-radius: 4px; background: var(--grid); }
 </style>
 </head>
 <body>
@@ -119,6 +128,13 @@
     <div class="row"><h2 id="chart-title">Price history</h2><span class="sub">Click a destination above to switch</span></div>
     <div class="chart" id="chart"></div>
     <div class="legend" id="chart-legend"></div>
+  </section>
+
+  <section id="wk-section">
+    <div class="row"><h2>Weekend getaways</h2><span class="sub" id="wk-note"></span></div>
+    <div class="cards" id="wk-cards" style="margin-bottom:16px"></div>
+    <div class="scroll"><table class="wk" id="wk-grid"></table></div>
+    <div class="legend">Columns are the Sunday you fly home. Each square is the cheaper of leaving Thursday or Friday that weekend. Stronger color = cheaper for that city. Click a square to see flights.</div>
   </section>
 
   <section id="cal-section">
@@ -338,7 +354,57 @@ function drawCal(name) {
     `<span>${money(min)}</span><span>Stronger color = cheaper. Outlined = cheapest day.</span>`;
 }
 
-renderFeed(); renderChips(); renderTable();
+// ---- weekend getaways -----------------------------------------------------
+function renderWeekend() {
+  const W = Object.assign({trips: [], leave_after: 17, return_after: 12}, D.weekend || {});
+  if (!W.trips.length) {
+    $('wk-note').textContent = '';
+    $('wk-cards').innerHTML = `<div class="empty">The first weekend check runs with the next price check. It looks for trips leaving Thursday or Friday after ${hr(W.leave_after)} and coming back Sunday after ${hr(W.return_after)}.</div>`;
+    return;
+  }
+  $('wk-note').textContent = `Leave Thu or Fri after ${hr(W.leave_after)}, back Sun after ${hr(W.return_after)} · checked ${fmtDW(W.checked)}`;
+  const trips = W.trips.map(([city, out, ret, price, link]) => ({city, out, ret, price, link,
+    day: new Date(out + 'T12:00:00').getDay() === 4 ? 'Thu' : 'Fri'}));
+  const best = [...trips].sort((a, b) => a.price - b.price);
+  const seen = new Set(), top = [];
+  for (const t of best) { if (!seen.has(t.city)) { seen.add(t.city); top.push(t); } if (top.length === 4) break; }
+  $('wk-cards').innerHTML = top.map(t => `
+    <div class="card" style="cursor:default">
+      <span class="city">${esc(t.city)}</span>
+      <span class="price">${money(t.price)}</span>
+      <span class="muted" style="font-size:13px">${t.day} evening ${fmtD(t.out)} → Sun ${fmtD(t.ret)}</span>
+      <a href="${esc(t.link)}" target="_blank" rel="noopener">See flights →</a>
+    </div>`).join('');
+  const sundays = [...new Set(trips.map(t => t.ret))].sort();
+  const cities = [...new Set(trips.map(t => t.city))];
+  const cell = {};
+  for (const t of trips) {
+    const k = t.city + '|' + t.ret;
+    (cell[k] = cell[k] || []).push(t);
+  }
+  let h = '<thead><tr><th></th>' + sundays.map(s => `<th>${fmtD(s)}</th>`).join('') + '</tr></thead><tbody>';
+  for (const c of cities) {
+    const row = sundays.map(s => (cell[c + '|' + s] || []).sort((a, b) => a.price - b.price));
+    const ps = row.filter(r => r.length).map(r => r[0].price).sort((a, b) => a - b);
+    const lo = ps[0], hi = ps[ps.length - 1];
+    h += `<tr><th class="city">${esc(c)}</th>` + row.map(opts => {
+      if (!opts.length) return '<td><span class="none"></span></td>';
+      const t = opts[0];
+      const lv = hi === lo ? 3 : Math.round(5 * (hi - t.price) / (hi - lo));
+      const tipTxt = opts.map(o => `${o.day} ${fmtD(o.out)} → Sun ${fmtD(o.ret)}: ${money(o.price)}`).join('<br>');
+      return `<td><a class="wc${t.price === lo ? ' best' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener"
+        data-tip="${esc(tipTxt)}" style="background:var(--seq-${lv});color:${lv >= 3 ? 'var(--on-strong)' : 'var(--text)'}">${money(t.price)}</a></td>`;
+    }).join('') + '</tr>';
+  }
+  $('wk-grid').innerHTML = h + '</tbody>';
+  $('wk-grid').querySelectorAll('a.wc').forEach(a => {
+    a.addEventListener('mousemove', e => showTip(a.dataset.tip + '<br><span class="muted">Weekend for leaving after ' + hr(W.leave_after) + '</span>', e.pageX, e.pageY));
+    a.addEventListener('mouseleave', hideTip);
+  });
+}
+const hr = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+
+renderFeed(); renderChips(); renderTable(); renderWeekend();
 const firstDeal = D.routes.find(r => r.is_deal) || D.routes[0];
 if (firstDeal) select(firstDeal.route_key, false); else renderChart();
 renderCalendar();

@@ -53,6 +53,40 @@ def fetch(api: SerpApi, cfg: dict, today: date) -> list[dict]:
     return fares
 
 
+def weekend_due(con, cfg: dict, run_date: str) -> bool:
+    wk = cfg.get("weekend")
+    if not wk or not wk.get("destinations"):
+        return False
+    row = con.execute("SELECT MAX(run_date) FROM fares WHERE kind='weekend'").fetchone()
+    if not row[0]:
+        return True
+    return (date.fromisoformat(run_date) - date.fromisoformat(row[0])).days >= wk.get("every_days", 7)
+
+
+def fetch_weekend(api: SerpApi, cfg: dict, today: date) -> list[dict]:
+    """Thu-evening->Sun and Fri-evening->Sun trips, using the calendar's time-of-day filters."""
+    wk = cfg["weekend"]
+    origin = cfg["origin"]
+    start = today + timedelta(days=2)
+    end = today + timedelta(weeks=wk.get("weeks_ahead", 12))
+    out_t = f"{wk.get('leave_after', 17)},23"
+    ret_t = f"{wk.get('return_after', 12)},23"
+    fares: list[dict] = []
+    for dest in wk["destinations"]:
+        found = 0
+        for weekday, days in ((3, 3), (4, 2)):  # Thursday +3 days, Friday +2 days -> Sunday
+            try:
+                data = api.calendar(origin, dest["arrival"], start.isoformat(), end.isoformat(), days,
+                                    outbound_times=out_t, return_times=ret_t)
+                rows = parse.parse_weekend(data, dest, origin, weekday)
+                found += len(rows)
+                fares += rows
+            except SerpApiError as e:
+                log(f"  Weekend {dest['name']} ({'Thu' if weekday == 3 else 'Fri'}): FAILED {e}")
+        log(f"  Weekend {dest['name']}: {found} trips")
+    return fares
+
+
 def lookup_details(api: SerpApi, con, cfg: dict, run_date: str) -> None:
     today = deals.cheapest_today(con, run_date)
     hist = deals.history(con, run_date, cfg.get("history_days", 60))
@@ -105,6 +139,8 @@ def run_search(con, cfg: dict, now: datetime, force: bool) -> bool:
 
     api = SerpApi(os.environ.get("SERPAPI_KEY", ""), cfg.get("currency", "USD"))
     needed = len(cfg.get("regions", [])) + len(cfg.get("routes", [])) + cfg.get("max_detail_lookups_per_run", 3)
+    do_weekend = weekend_due(con, cfg, run_date)
+    weekend_cost = 2 * len(cfg["weekend"]["destinations"]) if do_weekend else 0
     used = db.searches_this_month(con, run_date[:7])
     budget = cfg.get("monthly_search_budget", 230)
     left = None
@@ -114,6 +150,9 @@ def run_search(con, cfg: dict, now: datetime, force: bool) -> bool:
         log(f"SerpApi plan: {acct.get('plan_name')}, {left} searches left this month")
     except Exception as e:  # account check is best-effort
         log(f"Could not read SerpApi account info: {e}")
+    if do_weekend and (used + needed + weekend_cost > budget or (left is not None and left < needed + weekend_cost)):
+        log("Not enough searches left this month for the weekend check; skipping it.")
+        do_weekend = False
     if used + needed > budget or (left is not None and left < needed):
         log(f"Search budget reached (used {used}/{budget}, plan left {left}); skipping today's search.")
         con.execute("INSERT INTO runs (run_at, run_date, searches, notes) VALUES (?,?,0,?)",
@@ -124,6 +163,8 @@ def run_search(con, cfg: dict, now: datetime, force: bool) -> bool:
     run_id = cur.lastrowid
     log(f"Searching from {cfg['origin']}...")
     fares = fetch(api, cfg, now.date())
+    if do_weekend:
+        fares += fetch_weekend(api, cfg, now.date())
     db.insert_fares(con, run_id, run_date, fares)
     if fares:
         lookup_details(api, con, cfg, run_date)

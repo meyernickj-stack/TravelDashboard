@@ -81,3 +81,19 @@ def test_digest_markdown():
                                   "price": 420, "normal": 600, "pct_below": 0.3, "outbound": "2027-03-01",
                                   "ret": "2027-03-08", "link": "https://x"}], CFG, "2027-01-07")
     assert "Lisbon, Portugal (Europe)" in md and "30% off" in md and "[Book](https://x)" in md
+
+
+def test_parse_weekend_keeps_only_requested_weekday():
+    data = {"prices": [{"outbound_date": "2027-01-07", "return_date": "2027-01-10", "price": 150},   # Thu
+                       {"outbound_date": "2027-01-08", "return_date": "2027-01-11", "price": 120}]}  # Fri
+    rows = parse.parse_weekend(data, {"name": "Miami", "arrival": "MIA"}, "RDU", 3)
+    assert [(r["outbound"], r["route_key"], r["kind"]) for r in rows] == [("2027-01-07", "Weekend:Miami", "weekend")]
+
+
+def test_latest_per_route_uses_each_routes_last_check(tmp_path):
+    con = db.connect(tmp_path / "t.db")
+    _seed(con, [500, 450], key="Weekend:Miami")
+    _seed(con, [600, 610, 620])
+    latest = deals.latest_per_route(con)
+    assert latest["Weekend:Miami"]["price"] == 450 and latest["Europe:LIS"]["price"] == 620
+    assert deals.pick_detail_candidates({"W": {"price": 1, "kind": "weekend"}}, {}, {}, 3) == []
