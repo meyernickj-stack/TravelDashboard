@@ -1,0 +1,51 @@
+# Flight deal tracker settings. Edit this file to change what gets tracked.
+
+origin: RDU            # your home airport
+currency: USD
+
+# A fare is a "deal" when it is this much below the route's normal price.
+# "Normal" is the median of the last `history_days` of checks for that route.
+# Until a route has `min_history_points` checks, Google's own "typical price"
+# range is used instead.
+deal_threshold: 0.25
+history_days: 60
+min_history_points: 5
+
+# Stop searching for the month once this many SerpApi searches have been used.
+# Free plan = 250/month. Starter ($25) = 1,000/month.
+monthly_search_budget: 230
+
+# Extra Google Flights lookups per run, used to get Google's typical price
+# range and a booking link for the most promising fares.
+max_detail_lookups_per_run: 3
+
+# Don't re-alert the same destination within this many days unless the
+# price drops at least `realert_drop` further.
+realert_days: 7
+realert_drop: 0.05
+
+# Regions: one search returns the cheapest fare to every city in the region,
+# with flexible dates over the next ~6 months.
+# travel_duration: 1 = weekend, 2 = one week, 3 = two weeks
+regions:
+  - name: Europe
+    area_id: /m/02j9z
+    travel_duration: 2
+  - name: Florida
+    area_id: /m/02xry
+    travel_duration: 1
+  - name: Texas
+    area_id: /m/07b_l
+    travel_duration: 1
+
+# Routes: one search returns the price for every departure date in the window
+# (this feeds the cheapest-days calendar on the dashboard).
+calendar_start_days: 7       # first departure date = today + this
+calendar_days_ahead: 90      # how far out to look
+routes:
+  - name: Phoenix
+    arrival: PHX
+    trip_days: 4
+  - name: New York
+    arrival: /m/02_286       # all NYC airports (JFK, LGA, EWR)
+    trip_days: 4

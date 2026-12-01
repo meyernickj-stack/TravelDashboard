@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight deals from RDU</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4; --surface: #ffffff; --border: #e3e3e0;
+    --text: #191919; --text-2: #666666; --grid: #ececec;
+    --accent: #257de0; --accent-soft: #e6f0fc; --band: #eef4fc;
+    --good: #0a7d1d; --good-bg: #e5f6e8;
+    --on-strong: #ffffff; --seq-0: #e6f0fc; --seq-1: #b6d5f8; --seq-2: #84b9f3; --seq-3: #519ced; --seq-4: #2370cd; --seq-5: #0f4a96;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111; --surface: #191919; --border: #2c2c2c;
+      --text: #efefef; --text-2: #9c9c9c; --grid: #2a2a2a;
+      --accent: #338ced; --accent-soft: #1b2a3d; --band: #1a2433;
+      --good: #3ccf55; --good-bg: #13301a;
+      --on-strong: #0b1a2e; --seq-0: #1d2a3a; --seq-1: #0f4a96; --seq-2: #1b64be; --seq-3: #338ced; --seq-4: #6aabf1; --seq-5: #b6d5f8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .sub { color: var(--text-2); font-size: 13px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            padding: 18px; margin-top: 18px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex;
+          flex-direction: column; gap: 4px; cursor: pointer; }
+  .card:hover { border-color: var(--accent); }
+  .card .city { font-weight: 600; font-size: 16px; }
+  .card .price { font-size: 26px; font-weight: 700; }
+  .card a { margin-top: 6px; color: var(--accent); font-weight: 600; text-decoration: none; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+           padding: 2px 8px; border-radius: 999px; background: var(--good-bg); color: var(--good); width: fit-content; }
+  .muted { color: var(--text-2); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 999px;
+          padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  th.sortable { cursor: pointer; user-select: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.sel { background: var(--accent-soft); }
+  td a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .table-wrap { max-height: 460px; overflow: auto; }
+  .chart { position: relative; }
+  svg text { fill: var(--text-2); font-size: 11px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+         border-radius: 8px; padding: 6px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+         white-space: nowrap; display: none; z-index: 5; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin-top: 8px; align-items: center; }
+  .sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+  .months { display: flex; flex-wrap: wrap; gap: 24px; }
+  .month h3 { font-size: 13px; margin: 0 0 6px; }
+  .grid7 { display: grid; grid-template-columns: repeat(7, 30px); gap: 3px; }
+  .grid7 .dow { font-size: 10px; color: var(--text-2); text-align: center; }
+  .cell { width: 30px; height: 30px; border-radius: 4px; font-size: 10px; display: flex; align-items: center;
+          justify-content: center; color: var(--text-2); }
+  .cell.has { cursor: default; }
+  .cell.best { outline: 2px solid var(--good); outline-offset: 1px; }
+  select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border);
+           background: var(--surface); color: var(--text); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .empty { color: var(--text-2); padding: 12px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Flight deals from RDU</h1>
+  <div class="sub" id="meta"></div>
+
+  <section>
+    <div class="row"><h2 id="feed-title">Today's deals</h2><span class="sub" id="feed-note"></span></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section>
+    <h2>All destinations</h2>
+    <div class="chips" id="chips"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Destination</th><th>Region</th>
+          <th class="num sortable" data-sort="price">Cheapest ▾</th>
+          <th class="num">Normal</th>
+          <th class="num sortable" data-sort="pct">vs normal</th>
+          <th>Dates</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="row"><h2 id="chart-title">Price history</h2><span class="sub">Click a destination above to switch</span></div>
+    <div class="chart" id="chart"></div>
+    <div class="legend" id="chart-legend"></div>
+  </section>
+
+  <section id="cal-section">
+    <div class="row">
+      <h2>Cheapest days to fly</h2>
+      <select id="cal-select" aria-label="Route"></select>
+    </div>
+    <div class="sub" id="cal-note" style="margin-bottom:10px"></div>
+    <div class="months" id="cal"></div>
+    <div class="legend" id="cal-legend"></div>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script id="data" type="application/json">{"origin":"RDU","generated_at":"2026-12-01T03:47+00:00","last_run_date":null,"threshold":0.25,"budget":230,"searches_this_month":0,"groups":["Europe","Florida","Texas","Phoenix","New York"],"routes":[],"series":{},"calendars":{}}</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const money = v => v == null ? '–' : '$' + Math.round(v).toLocaleString();
+const pct = v => v == null ? '–' : (v >= 0 ? Math.round(v * 100) + '% below' : Math.round(-v * 100) + '% above');
+const fmtD = s => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : '';
+const fmtDW = s => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'}) : '';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const place = r => r.dest_name + (r.country ? ', ' + r.country : '');
+const tip = $('tip');
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth;
+  tip.style.left = Math.min(x + 14, window.scrollX + document.documentElement.clientWidth - w - 8) + 'px';
+  tip.style.top = (y + 14) + 'px';
+}
+const hideTip = () => tip.style.display = 'none';
+
+// ---- header -------------------------------------------------------------
+$('meta').textContent = D.last_run_date
+  ? `Last checked ${fmtDW(D.last_run_date)} · ${D.routes.length} destinations tracked · ${D.searches_this_month} of ${D.budget} searches used this month`
+  : 'No prices collected yet. The first check will fill this in.';
+
+let selected = null;
+
+// ---- deal feed ----------------------------------------------------------
+function renderFeed() {
+  const deals = D.routes.filter(r => r.is_deal);
+  let list = deals;
+  if (!deals.length) {
+    $('feed-title').textContent = 'Cheapest right now';
+    $('feed-note').textContent = `No fares are ${Math.round(D.threshold * 100)}%+ below normal today. Here are the best prices instead.`;
+    list = [...D.routes].sort((a, b) => a.price - b.price).slice(0, 8);
+  } else {
+    $('feed-note').textContent = `Fares at least ${Math.round(D.threshold * 100)}% below their normal price`;
+  }
+  if (!list.length) { $('cards').innerHTML = '<div class="empty">Nothing yet.</div>'; return; }
+  $('cards').innerHTML = list.map(r => `
+    <div class="card" data-key="${esc(r.route_key)}">
+      <span class="city">${esc(place(r))}</span>
+      <span class="muted" style="font-size:12px">${esc(r.group_name)}${r.stops === 0 ? ' · nonstop' : r.stops ? ` · ${r.stops} stop${r.stops > 1 ? 's' : ''}` : ''}${r.airline ? ' · ' + esc(r.airline) : ''}</span>
+      <span class="price">${money(r.price)}</span>
+      ${r.is_deal ? `<span class="badge">▼ ${r.pct_below != null ? Math.round(r.pct_below * 100) + '% below normal' : 'Below typical'}</span>`
+                  : `<span class="muted" style="font-size:13px">${r.normal ? 'Normal ' + money(r.normal) : 'Building price history'}</span>`}
+      <span class="muted" style="font-size:13px">${fmtDW(r.outbound)} – ${fmtDW(r.ret)}</span>
+      <a href="${esc(r.link)}" target="_blank" rel="noopener">See flights →</a>
+    </div>`).join('');
+  document.querySelectorAll('.card').forEach(c => c.addEventListener('click', e => {
+    if (e.target.tagName === 'A') return;
+    select(c.dataset.key, true);
+  }));
+}
+
+// ---- table --------------------------------------------------------------
+const present = new Set(D.routes.map(r => r.group_name));
+const groups = [...(D.groups || []).filter(g => present.has(g)), ...[...present].filter(g => !(D.groups || []).includes(g))];
+let group = 'All', sortBy = 'price';
+function renderChips() {
+  $('chips').innerHTML = ['All', ...groups].map(g =>
+    `<button class="chip" aria-pressed="${g === group}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(b => b.onclick = () => { group = b.dataset.g; renderChips(); renderTable(); });
+}
+function renderTable() {
+  let rows = D.routes.filter(r => group === 'All' || r.group_name === group);
+  rows.sort(sortBy === 'price' ? (a, b) => a.price - b.price
+    : (a, b) => (b.pct_below ?? -9) - (a.pct_below ?? -9));
+  $('rows').innerHTML = rows.map(r => `
+    <tr data-key="${esc(r.route_key)}" class="${r.route_key === selected ? 'sel' : ''}">
+      <td>${esc(place(r))} <span class="muted" style="font-size:12px">${esc(r.kind === 'explore' ? r.dest_code : '')}</span></td>
+      <td class="muted">${esc(r.group_name)}</td>
+      <td class="num"><b>${money(r.price)}</b></td>
+      <td class="num muted">${money(r.normal)}</td>
+      <td class="num">${r.is_deal ? `<span class="badge">▼ ${pct(r.pct_below)}</span>` : `<span class="muted">${pct(r.pct_below)}</span>`}</td>
+      <td class="muted">${fmtD(r.outbound)} – ${fmtD(r.ret)}</td>
+      <td><a href="${esc(r.link)}" target="_blank" rel="noopener">Flights</a></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="empty">No destinations yet.</td></tr>';
+  document.querySelectorAll('#rows tr[data-key]').forEach(tr => tr.addEventListener('click', e => {
+    if (e.target.tagName === 'A') return;
+    select(tr.dataset.key, true);
+  }));
+}
+document.querySelectorAll('th.sortable').forEach(th => th.onclick = () => {
+  sortBy = th.dataset.sort;
+  document.querySelectorAll('th.sortable').forEach(t => t.textContent = t.textContent.replace(' ▾', ''));
+  th.textContent += ' ▾';
+  renderTable();
+});
+
+// ---- price history chart --------------------------------------------------
+function renderChart() {
+  const r = D.routes.find(x => x.route_key === selected);
+  const box = $('chart');
+  if (!r) { box.innerHTML = '<div class="empty">No data yet.</div>'; $('chart-legend').innerHTML = ''; return; }
+  $('chart-title').textContent = `Price history: ${place(r)}`;
+  const pts = (D.series[r.route_key] || []).map(([d, p]) => ({d, p, t: new Date(d + 'T12:00:00').getTime()}));
+  const W = Math.max(320, box.clientWidth), H = 260, m = {l: 52, r: 16, t: 12, b: 28};
+  const vals = pts.map(p => p.p).concat([r.normal, r.typical_low, r.typical_high].filter(v => v != null));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max(20, (hi - lo) * 0.15); lo = Math.max(0, lo - pad); hi = hi + pad;
+  const t0 = pts.length ? pts[0].t : 0, t1 = pts.length ? pts[pts.length - 1].t : 1;
+  const span = Math.max(t1 - t0, 86400000 * 6);
+  const x = t => m.l + ((t - t0) / span) * (W - m.l - m.r);
+  const y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const ticks = 4, step = (hi - lo) / ticks;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Cheapest price over time for ${esc(place(r))}">`;
+  if (r.typical_low && r.typical_high)
+    s += `<rect x="${m.l}" y="${y(r.typical_high)}" width="${W - m.l - m.r}" height="${y(r.typical_low) - y(r.typical_high)}" fill="var(--band)"/>`;
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + step * i;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`;
+    s += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${money(v)}</text>`;
+  }
+  const nx = Math.min(6, Math.max(1, pts.length));
+  for (let i = 0; i < nx; i++) {
+    const t = t0 + span * (nx === 1 ? 0 : i / (nx - 1));
+    s += `<text x="${x(t)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === nx - 1 ? 'end' : 'middle'}">${fmtD(new Date(t).toISOString().slice(0, 10))}</text>`;
+  }
+  if (r.normal)
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(r.normal)}" y2="${y(r.normal)}" stroke="var(--text-2)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+  if (pts.length > 1)
+    s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ',' + y(p.p).toFixed(1)).join('')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  const last = pts[pts.length - 1];
+  if (last) s += `<circle cx="${x(last.t)}" cy="${y(last.p)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+  s += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-2)" stroke-width="1" visibility="hidden"/>`;
+  s += `<circle id="xd" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/></svg>`;
+  if (pts.length < 2) s += `<div class="sub">History builds with each check. A line appears after the second one.</div>`;
+  box.innerHTML = s;
+  const hit = box.querySelector('#hit'), xh = box.querySelector('#xh'), xd = box.querySelector('#xd');
+  hit.addEventListener('mousemove', e => {
+    if (!pts.length) return;
+    const rect = hit.getBoundingClientRect();
+    const mx = e.clientX - rect.left + m.l;
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(x(p.t) - mx) < Math.abs(x(best.t) - mx)) best = p;
+    xh.setAttribute('x1', x(best.t)); xh.setAttribute('x2', x(best.t)); xh.setAttribute('visibility', 'visible');
+    xd.setAttribute('cx', x(best.t)); xd.setAttribute('cy', y(best.p)); xd.setAttribute('visibility', 'visible');
+    showTip(`<b>${money(best.p)}</b> cheapest<br><span class="muted">checked ${fmtDW(best.d)}</span>`, e.pageX, e.pageY);
+  });
+  hit.addEventListener('mouseleave', () => { hideTip(); xh.setAttribute('visibility', 'hidden'); xd.setAttribute('visibility', 'hidden'); });
+  const leg = [`<span><span class="sw" style="background:var(--accent);height:3px"></span>Cheapest fare found each check</span>`];
+  if (r.normal) leg.push(`<span><span class="sw" style="border-top:2px dashed var(--text-2);height:0"></span>Normal ${money(r.normal)} (${r.normal_source === 'history' ? 'your 60-day median' : "Google's typical"})</span>`);
+  if (r.typical_low) leg.push(`<span><span class="sw" style="background:var(--band);border:1px solid var(--border)"></span>Google's typical range ${money(r.typical_low)}–${money(r.typical_high)}</span>`);
+  $('chart-legend').innerHTML = leg.join('');
+}
+
+function select(key, scroll) {
+  selected = key;
+  renderTable(); renderChart();
+  if (scroll) $('chart').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+
+// ---- calendar heatmap -----------------------------------------------------
+function renderCalendar() {
+  const names = Object.keys(D.calendars);
+  if (!names.length) { $('cal-section').style.display = 'none'; return; }
+  $('cal-select').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
+  $('cal-select').onchange = () => drawCal($('cal-select').value);
+  drawCal(names[0]);
+}
+function drawCal(name) {
+  const rows = D.calendars[name];
+  const prices = rows.map(r => r[2]).sort((a, b) => a - b);
+  const q = k => prices[Math.min(prices.length - 1, Math.floor(prices.length * k))];
+  const cuts = [q(1 / 6), q(2 / 6), q(3 / 6), q(4 / 6), q(5 / 6)];
+  // darker = cheaper
+  const level = p => 5 - cuts.filter(c => p > c).length;
+  const min = prices[0];
+  const byDate = Object.fromEntries(rows.map(r => [r[0], r]));
+  const r0 = rows[0];
+  const tripDays = r0 && r0[1] ? Math.round((new Date(r0[1]) - new Date(r0[0])) / 86400000) : null;
+  $('cal-note').textContent = `Round-trip price by departure date${tripDays ? `, ${tripDays}-day trips` : ''}. Cheapest: ${money(min)}.`;
+  const months = [...new Set(rows.map(r => r[0].slice(0, 7)))];
+  $('cal').innerHTML = months.map(mo => {
+    const [Y, M] = mo.split('-').map(Number);
+    const first = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate();
+    let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="dow">${d}</div>`).join('');
+    cells += '<div></div>'.repeat(first.getDay());
+    for (let d = 1; d <= days; d++) {
+      const iso = `${mo}-${String(d).padStart(2, '0')}`, r = byDate[iso];
+      if (r) {
+        const lv = level(r[2]);
+        cells += `<div class="cell has${r[2] === min ? ' best' : ''}" data-d="${iso}" style="background:var(--seq-${lv});color:${lv >= 3 ? 'var(--on-strong)' : 'var(--text)'}">${d}</div>`;
+      } else cells += `<div class="cell">${d}</div>`;
+    }
+    return `<div class="month"><h3>${first.toLocaleDateString(undefined, {month: 'long', year: 'numeric'})}</h3><div class="grid7">${cells}</div></div>`;
+  }).join('');
+  document.querySelectorAll('.cell.has').forEach(c => {
+    c.addEventListener('mousemove', e => {
+      const r = byDate[c.dataset.d];
+      showTip(`<b>${money(r[2])}</b>${r[2] === min ? ' · cheapest' : ''}<br>${fmtDW(r[0])} → ${fmtDW(r[1])}`, e.pageX, e.pageY);
+    });
+    c.addEventListener('mouseleave', hideTip);
+  });
+  $('cal-legend').innerHTML = `<span>${money(prices[prices.length - 1])}</span>` +
+    [0, 1, 2, 3, 4, 5].map(i => `<span class="sw" style="background:var(--seq-${i});margin:0"></span>`).join('') +
+    `<span>${money(min)}</span><span>Stronger color = cheaper. Outlined = cheapest day.</span>`;
+}
+
+renderFeed(); renderChips(); renderTable();
+const firstDeal = D.routes.find(r => r.is_deal) || D.routes[0];
+if (firstDeal) select(firstDeal.route_key, false); else renderChart();
+renderCalendar();
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderChart, 150); });
+</script>
+</body>
+</html>
