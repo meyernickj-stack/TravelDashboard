@@ -13,11 +13,11 @@ min_history_points: 5
 
 # Stop searching for the month once this many SerpApi searches have been used.
 # Free plan = 250/month. Starter ($25) = 1,000/month.
-monthly_search_budget: 230
+monthly_search_budget: 245
 
 # Extra Google Flights lookups per run, used to get Google's typical price
 # range and a booking link for the most promising fares.
-max_detail_lookups_per_run: 3
+max_detail_lookups_per_run: 2
 
 # Don't re-alert the same destination within this many days unless the
 # price drops at least `realert_drop` further.
@@ -31,39 +31,37 @@ regions:
   - name: Europe
     area_id: /m/02j9z
     travel_duration: 2
-  - name: Florida
-    area_id: /m/02xry
-    travel_duration: 1
   - name: Texas
     area_id: /m/07b_l
     travel_duration: 1
 
-# Routes: one search returns the price for every departure date in the window
-# (this feeds the cheapest-days calendar on the dashboard).
+# Routes: price for every departure date in the window (feeds the cheapest-days calendar).
+# max_stops: 0 = nonstop only, 1 = one stop or fewer (uses 2 searches so each date can be
+#            labeled nonstop vs 1 stop), leave out = any number of stops.
+# group: optional label used to group routes on the dashboard (e.g. Florida).
 calendar_start_days: 7       # first departure date = today + this
 calendar_days_ahead: 90      # how far out to look
 routes:
-  - name: Phoenix
-    arrival: PHX
-    trip_days: 4
-  - name: New York
-    arrival: /m/02_286       # all NYC airports (JFK, LGA, EWR)
-    trip_days: 4
+  - {name: New York, arrival: /m/02_286, trip_days: 4, max_stops: 0}   # all NYC airports
+  - {name: Miami, group: Florida, arrival: MIA, trip_days: 4, max_stops: 0}
+  - {name: Jacksonville, group: Florida, arrival: JAX, trip_days: 4, max_stops: 0}
+  - {name: Phoenix, arrival: PHX, trip_days: 4, max_stops: 1}
+  - {name: Seattle, arrival: SEA, trip_days: 4, max_stops: 1}
 
 # Weekend getaways: leave Thursday or Friday evening, come back Sunday
-# afternoon/evening. Checked once a week (2 searches per destination).
+# afternoon/evening. Same max_stops rules as above.
 weekend:
-  every_days: 7          # how often to run the weekend search
+  every_days: 14         # how often to run the weekend search (every 2 weeks keeps you on the free plan)
   weeks_ahead: 12        # how many upcoming weekends to look at
   leave_after: 17        # Thu/Fri departure at or after 5 PM
   return_after: 12       # Sunday return departing at or after noon
   destinations:
-    - {name: New York, arrival: /m/02_286}
-    - {name: Miami, arrival: MIA}
-    - {name: Orlando, arrival: MCO}
-    - {name: Tampa, arrival: TPA}
-    - {name: Austin, arrival: AUS}
-    - {name: Dallas, arrival: DFW}
-    - {name: Houston, arrival: IAH}
-    - {name: San Antonio, arrival: SAT}
-    - {name: Phoenix, arrival: PHX}
+    - {name: New York, arrival: /m/02_286, max_stops: 0}
+    - {name: Miami, arrival: MIA, max_stops: 0}
+    - {name: Jacksonville, arrival: JAX, max_stops: 0}
+    - {name: Austin, arrival: AUS, max_stops: 0}
+    - {name: Dallas, arrival: DFW, max_stops: 0}
+    - {name: Houston, arrival: IAH, max_stops: 0}
+    - {name: San Antonio, arrival: SAT, max_stops: 1}
+    - {name: Phoenix, arrival: PHX, max_stops: 1}
+    - {name: Seattle, arrival: SEA, max_stops: 1}

@@ -54,12 +54,14 @@ class SerpApi:
                            month=0, type=1)
 
     def calendar(self, origin: str, arrival: str, start: str, end: str, trip_days: int,
-                 outbound_times: str | None = None, return_times: str | None = None) -> dict:
+                 outbound_times: str | None = None, return_times: str | None = None,
+                 stops: int | None = None) -> dict:
         return self.search("google_flights_calendar", departure_id=origin, arrival_id=arrival,
                            type=1, date_range_start=start, date_range_end=end,
                            round_trip_days=trip_days, outbound_times=outbound_times,
-                           return_times=return_times)
+                           return_times=return_times, stops=stops)
 
-    def flights(self, origin: str, arrival: str, outbound: str, ret: str | None) -> dict:
+    def flights(self, origin: str, arrival: str, outbound: str, ret: str | None,
+                stops: int | None = None) -> dict:
         return self.search("google_flights", departure_id=origin, arrival_id=arrival,
-                           outbound_date=outbound, return_date=ret, type=1 if ret else 2)
+                           outbound_date=outbound, return_date=ret, type=1 if ret else 2, stops=stops)

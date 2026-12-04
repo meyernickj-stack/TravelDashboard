@@ -48,24 +48,32 @@ def main() -> None:
                               "outbound": out.isoformat(), "ret": ret.isoformat(), "price": round(p),
                               "stops": rnd.choice([0, 1, 1]), "airline": rnd.choice(["Delta", "American", "United"]),
                               "link": google_flights_link("RDU", code, out.isoformat(), ret.isoformat())})
-        for name, code, base in (("Phoenix", "PHX", 330), ("New York", "/m/02_286", 160)):
+        for name, code, base in (("Phoenix", "PHX", 330), ("New York", "/m/02_286", 160), ("Miami", "MIA", 190),
+                                 ("Jacksonville", "JAX", 170), ("Seattle", "SEA", 420)):
             for k in range(90):
                 out = d + timedelta(days=7 + k)
                 wk = out.weekday()
                 p = base * (1.25 if wk in (4, 6) else 0.9 if wk in (1, 2) else 1.0) * rnd.uniform(0.9, 1.1)
                 p *= 1.3 if out.month == 12 and out.day > 18 else 1
-                fares.append({"kind": "calendar", "group_name": name, "route_key": name, "dest_code": code,
-                              "dest_name": name, "outbound": out.isoformat(),
+                grp = "Florida" if name in ("Miami", "Jacksonville") else name
+                if name in ("Phoenix", "Seattle") and rnd.random() < 0.4:
+                    fares.append({"kind": "calendar", "group_name": grp, "route_key": name, "dest_code": code,
+                                  "dest_name": name, "outbound": out.isoformat(), "stops": 1,
+                                  "ret": (out + timedelta(days=4)).isoformat(), "price": round(p * 0.85),
+                                  "link": google_flights_link("RDU", name, out.isoformat(), None)})
+                fares.append({"kind": "calendar", "group_name": grp, "route_key": name, "dest_code": code,
+                              "dest_name": name, "outbound": out.isoformat(), "stops": 0,
                               "ret": (out + timedelta(days=4)).isoformat(), "price": round(p),
                               "link": google_flights_link("RDU", name, out.isoformat(), None)})
         if i % 6 == 0:
-            for name, base in (("New York", 190), ("Miami", 170), ("Orlando", 150), ("Austin", 260), ("Phoenix", 380)):
+            for name, base in (("New York", 190), ("Miami", 170), ("Jacksonville", 150), ("Austin", 260), ("Phoenix", 380)):
                 for w in range(12):
                     fri = d + timedelta(days=(4 - d.weekday()) % 7 + 7 * w)
                     for out in (fri - timedelta(days=1), fri):
                         p = base * rnd.uniform(0.75, 1.3) * (1.1 if out == fri else 1)
                         sun = fri + timedelta(days=2)
                         fares.append({"kind": "weekend", "group_name": "Weekend getaways",
+                                      "stops": 1 if name == "Phoenix" and rnd.random() < .5 else 0,
                                       "route_key": f"Weekend:{name}", "dest_code": name, "dest_name": name,
                                       "outbound": out.isoformat(), "ret": sun.isoformat(), "price": round(p),
                                       "link": google_flights_link("RDU", name, out.isoformat(), sun.isoformat())})

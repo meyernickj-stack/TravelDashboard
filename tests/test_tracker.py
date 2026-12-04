@@ -18,11 +18,25 @@ def test_parse_explore():
     assert "LIS" in rows[0]["link"] and rows[0]["duration"] == 545 and rows[0]["stops"] == 1
 
 
+def test_merge_stop_prices_labels_nonstop_vs_one_stop():
+    ns = {"prices": [{"outbound_date": "2027-01-10", "return_date": "2027-01-14", "price": 300},
+                     {"outbound_date": "2027-01-11", "return_date": "2027-01-15", "price": 280}]}
+    one = {"prices": [{"outbound_date": "2027-01-10", "return_date": "2027-01-14", "price": 240},  # 1 stop cheaper
+                      {"outbound_date": "2027-01-11", "return_date": "2027-01-15", "price": 280},  # same: nonstop
+                      {"outbound_date": "2027-01-12", "return_date": "2027-01-16", "price": 260}]}  # no nonstop
+    pts = parse.merge_stop_prices(ns, one)
+    assert [(p["outbound"], p["price"], p["stops"]) for p in pts] == [
+        ("2027-01-10", 300, 0), ("2027-01-10", 240, 1), ("2027-01-11", 280, 0), ("2027-01-12", 260, 1)]
+    assert [p["stops"] for p in parse.merge_stop_prices(ns, None)] == [0, 0]
+    assert parse.merge_stop_prices(None, None, any_stops=ns)[0]["stops"] is None
+    assert parse.searches_for(1) == 2 and parse.searches_for(0) == 1
+
+
 def test_parse_calendar_and_insight():
-    rows = parse.parse_calendar({"prices": [{"outbound_date": "2027-01-10", "return_date": "2027-01-14", "price": 301},
-                                            {"outbound_date": "2027-01-11"}]},
-                                {"name": "Phoenix", "arrival": "PHX"}, "RDU")
-    assert [r["price"] for r in rows] == [301]
+    pts = parse.merge_stop_prices({"prices": [{"outbound_date": "2027-01-10", "return_date": "2027-01-14", "price": 301},
+                                              {"outbound_date": "2027-01-11"}]}, None)
+    rows = parse.parse_calendar(pts, {"name": "Miami", "group": "Florida", "arrival": "MIA"}, "RDU")
+    assert [(r["price"], r["stops"], r["group_name"], r["route_key"]) for r in rows] == [(301, 0, "Florida", "Miami")]
     ins = parse.parse_insight({"price_insights": {"lowest_price": 280, "price_level": "low",
                                                   "typical_price_range": [300, 420]},
                                "search_metadata": {"google_flights_url": "https://g/x"}})
@@ -86,7 +100,7 @@ def test_digest_markdown():
 def test_parse_weekend_keeps_only_requested_weekday():
     data = {"prices": [{"outbound_date": "2027-01-07", "return_date": "2027-01-10", "price": 150},   # Thu
                        {"outbound_date": "2027-01-08", "return_date": "2027-01-11", "price": 120}]}  # Fri
-    rows = parse.parse_weekend(data, {"name": "Miami", "arrival": "MIA"}, "RDU", 3)
+    rows = parse.parse_weekend(parse.merge_stop_prices(data, None), {"name": "Miami", "arrival": "MIA"}, "RDU", 3)
     assert [(r["outbound"], r["route_key"], r["kind"]) for r in rows] == [("2027-01-07", "Weekend:Miami", "weekend")]
 
 
@@ -97,3 +111,24 @@ def test_latest_per_route_uses_each_routes_last_check(tmp_path):
     latest = deals.latest_per_route(con)
     assert latest["Weekend:Miami"]["price"] == 450 and latest["Europe:LIS"]["price"] == 620
     assert deals.pick_detail_candidates({"W": {"price": 1, "kind": "weekend"}}, {}, {}, 3) == []
+
+
+def test_stop_calendar_uses_two_searches_for_one_stop_routes():
+    from datetime import date as d
+    from tracker.collect import stop_calendar
+
+    class Fake:
+        def __init__(self):
+            self.calls = []
+
+        def calendar(self, origin, arrival, start, end, days, outbound_times=None, return_times=None, stops=None):
+            self.calls.append(stops)
+            price = 300 if stops == 1 else 250
+            return {"prices": [{"outbound_date": "2027-01-10", "return_date": "2027-01-14", "price": price}]}
+
+    api = Fake()
+    pts = stop_calendar(api, "RDU", {"arrival": "SEA", "max_stops": 1}, d(2027, 1, 1), d(2027, 2, 1), 4, "Seattle")
+    assert api.calls == [1, 2] and [(p["price"], p["stops"]) for p in pts] == [(300, 0), (250, 1)]
+    api = Fake()
+    stop_calendar(api, "RDU", {"arrival": "MIA", "max_stops": 0}, d(2027, 1, 1), d(2027, 2, 1), 4, "Miami")
+    assert api.calls == [1]
